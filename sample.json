@@ -1,0 +1,37 @@
+[
+  {
+    "word": "frumious",
+    "components": ["fuming", "furious"],
+    "occurrences": [
+      {
+        "location": "Jabberwocky, stanza 2, line 4",
+        "excerpt": "The frumious Bandersnatch!",
+        "url": "https://poets.org/poem/jabberwocky/print"
+      }
+    ],
+    "reading": "Carroll describes the word as a blend of fuming and furious.",
+    "evidence": "Author's explanation",
+    "explanation_source": "The Hunting of the Snark, preface",
+    "explanation_url": "https://schnark.github.io/lewis-carroll/html/texts/the-hunting-of-the-snark.html"
+  },
+  {
+    "word": "vorpal",
+    "components": [],
+    "occurrences": [
+      {
+        "location": "Jabberwocky, stanza 3, line 1",
+        "excerpt": "He took his vorpal sword in hand",
+        "url": "https://poets.org/poem/jabberwocky/print"
+      },
+      {
+        "location": "Jabberwocky, stanza 5, line 2",
+        "excerpt": "The vorpal blade went snicker-snack!",
+        "url": "https://poets.org/poem/jabberwocky/print"
+      }
+    ],
+    "reading": "The word modifies both sword and blade. Its derivation remains open in this sample.",
+    "evidence": "Textual occurrences only",
+    "explanation_source": null,
+    "explanation_url": null
+  }
+]
