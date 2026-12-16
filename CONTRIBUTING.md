@@ -6,7 +6,10 @@ Use Python 3.10 or later. No third-party packages are required.
 python -m unittest -v
 python lookup.py --validate
 python lookup.py furious --json
+python lookup.py --list
 ```
+
+The same checks run on GitHub Actions for every push and pull request, on Python 3.10 and 3.13.
 
 For a bug report, include the command, expected result, observed result, and a small reproducible input. Use text you have permission to share. Avoid private documents, credentials, and restricted research datasets.
 
