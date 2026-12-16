@@ -65,6 +65,31 @@ class LookupTests(unittest.TestCase):
         record = sample_record("Straße")
         self.assertEqual(sample_lookup.lookup([record], "STRASSE"), [record])
 
+    def test_apostrophe_style_is_ignored_in_both_directions(self):
+        curly = sample_record("o\u2019er")
+        straight = sample_record("ne'er", ["o'erfeeled"])
+        records = [curly, straight]
+        self.assertEqual(sample_lookup.lookup(records, "o'er"), [curly])
+        self.assertEqual(sample_lookup.lookup(records, "NE\u2019ER"), [straight])
+        self.assertEqual(sample_lookup.lookup(records, "o\u2018erfeeled"), [straight])
+
+    def test_unicode_composition_and_inner_whitespace_are_ignored(self):
+        composed = sample_record("caf\u00e9 noir")
+        self.assertEqual(sample_lookup.lookup([composed], "cafe\u0301   NOIR"), [composed])
+        self.assertEqual(sample_lookup.lookup([sample_record("cafe\u0301")], "caf\u00e9"), [sample_record("cafe\u0301")])
+
+    def test_normalization_does_not_drop_accents_or_punctuation(self):
+        records = [sample_record("caf\u00e9"), sample_record("water=lilies")]
+        for query in ("cafe", "water lilies", "waterlilies", "caf\u00e9!"):
+            with self.subTest(query=query):
+                self.assertEqual(sample_lookup.lookup(records, query), [])
+
+    def test_list_terms_returns_words_and_components_in_order(self):
+        self.assertEqual(sample_lookup.list_terms(self.records), [
+            {"word": "frumious", "components": ["fuming", "furious"]},
+            {"word": "vorpal", "components": []},
+        ])
+
     def test_validation_preserves_extra_fields_and_optional_nulls(self):
         record = sample_record()
         record.update({"explanation_source": None, "explanation_url": None,
@@ -169,6 +194,34 @@ class CommandLineTests(unittest.TestCase):
             result = self.run_cli("sample", "--data", str(Path(directory) / "missing.json"))
         self.assertEqual(result.returncode, 2)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_list_prints_words_with_components(self):
+        result = self.run_cli("--list")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["frumious: fuming, furious", "vorpal"])
+
+    def test_list_json_and_errors(self):
+        result = self.run_cli("--list", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)[0], {"word": "frumious", "components": ["fuming", "furious"]})
+        result = self.run_cli("furious", "--list")
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("Traceback", result.stderr)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invalid.json"
+            path.write_text(json.dumps([{"word": "incomplete"}]), encoding="utf-8")
+            result = self.run_cli("--list", "--data", str(path))
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_curly_apostrophe_query_from_the_command_line(self):
+        record = sample_record("o'er")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "records.json"
+            path.write_text(json.dumps([record]), encoding="utf-8")
+            result = self.run_cli("O\u2019ER", "--data", str(path), "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [record])
 
     def test_missing_or_blank_terms_are_input_errors(self):
         for args in ((), ("",), (" \t",)):

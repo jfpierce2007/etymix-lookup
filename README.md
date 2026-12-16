@@ -13,6 +13,7 @@ python lookup.py furious
 python lookup.py vorpal
 python lookup.py furious --json
 python lookup.py --validate
+python lookup.py --list
 python -m unittest -v
 ```
 
@@ -26,6 +27,7 @@ The **vorpal** record preserves two textual occurrences while leaving the deriva
 python lookup.py your-word --data records.json
 python lookup.py your-word --data records.json --json
 python lookup.py --data records.json --validate
+python lookup.py --data records.json --list
 ```
 
 The input is a UTF-8 JSON array. The supplied `sample.json` is a complete example. Each record has these fields:
@@ -42,7 +44,9 @@ The input is a UTF-8 JSON array. The supplied `sample.json` is a complete exampl
 
 Additional metadata is retained. The validator checks structure and URL syntax; it does not visit links or verify the truth of a reading.
 
-Matching ignores case using Unicode case folding and removes surrounding whitespace from the query. It matches only complete recorded words or components. It does not invent word divisions, perform fuzzy matching, or infer new meanings. Multiple matching records are all returned.
+Matching compares the query and each recorded word or component after the same normalization: Unicode composition (NFC), apostrophe style (’ and ' match), runs of whitespace, and case (Unicode case folding). Nothing else is changed: accents, punctuation such as `=`, and word divisions must match as recorded. It matches only complete recorded words or components. It does not invent word divisions, perform fuzzy matching, or infer new meanings. Multiple matching records are all returned.
+
+`--list` prints every recorded word with its components, in dataset order, so you can see what a dataset can retrieve. With `--json` it prints an array of `{"word", "components"}` objects.
 
 ## Python API
 
@@ -54,9 +58,9 @@ for record in lookup(records, "furious"):
     print(record["word"], record["evidence"])
 ```
 
-`validate_records(records)` checks an in-memory corpus and returns that same list when valid. Malformed corpora raise `ValueError`. The CLI prints clear error messages instead of tracebacks for ordinary input and file errors.
+`validate_records(records)` checks an in-memory corpus and returns that same list when valid. `list_terms(records)` returns each record's word and components. `normalize(text)` returns the comparison key used for matching. Malformed corpora raise `ValueError`. The CLI prints clear error messages instead of tracebacks for ordinary input and file errors.
 
-Exit codes: `0` for a successful lookup or validation, `1` for no lookup matches, and `2` for invalid input. With `--json`, an unsuccessful lookup prints `[]`. Validation takes precedence when `--validate` is supplied.
+Exit codes: `0` for a successful lookup, listing, or validation, `1` for no lookup matches, and `2` for invalid input. With `--json`, an unsuccessful lookup prints `[]`. Validation takes precedence when `--validate` is supplied. A term cannot be combined with `--list`.
 
 ## Public scope
 

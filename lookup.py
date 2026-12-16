@@ -8,10 +8,28 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import unicodedata
 from urllib.parse import urlsplit
 
 
 DEFAULT_DATA = Path(__file__).with_name("sample.json")
+
+# Typographic apostrophes and look-alikes that should match a plain apostrophe.
+_APOSTROPHES = str.maketrans({
+    "\u2019": "'", "\u2018": "'", "\u02bc": "'", "\u201b": "'",
+    "\u2032": "'", "`": "'", "\u00b4": "'",
+})
+
+
+def normalize(text):
+    """Return the comparison key for an exact match.
+
+    Unicode composition (NFC), apostrophe style, runs of whitespace and letter
+    case are normalized. Nothing else changes: no stemming, accent removal,
+    punctuation stripping, or word division.
+    """
+    text = unicodedata.normalize("NFC", text).translate(_APOSTROPHES)
+    return " ".join(text.split()).casefold()
 
 
 def _nonempty_string(value, field):
@@ -89,20 +107,27 @@ def load_records(path=DEFAULT_DATA):
 def lookup(records, term):
     """Return all exact word/component matches, preserving the record objects.
 
-    The query is stripped and case-folded; recorded terms are case-folded only.
+    The query and recorded terms are compared with normalize(): Unicode
+    composition, apostrophe style, whitespace and case are ignored.
     Empty queries raise ValueError; non-string queries raise TypeError.
     """
     if not isinstance(term, str):
         raise TypeError("term must be a string")
-    query = term.strip().casefold()
+    query = normalize(term)
     if not query:
         raise ValueError("term must not be empty")
     validate_records(records)
     return [
         record
         for record in records
-        if any(query == candidate.casefold() for candidate in [record["word"], *record["components"]])
+        if any(query == normalize(candidate) for candidate in [record["word"], *record["components"]])
     ]
+
+
+def list_terms(records):
+    """Return each record's word and components, in dataset order."""
+    validate_records(records)
+    return [{"word": record["word"], "components": list(record["components"])} for record in records]
 
 
 def _print_matches(matches):
@@ -127,9 +152,12 @@ def main(argv=None):
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA, help="JSON dataset path (default: bundled sample.json)")
     parser.add_argument("--json", action="store_true", help="emit JSON instead of formatted text")
     parser.add_argument("--validate", action="store_true", help="validate the dataset and exit without searching")
+    parser.add_argument("--list", action="store_true", help="list every recorded word and its components, then exit")
     args = parser.parse_args(argv)
-    if args.term is None and not args.validate:
-        parser.error("term is required unless --validate is used")
+    if args.term is not None and args.list and not args.validate:
+        parser.error("term cannot be combined with --list")
+    if args.term is None and not (args.validate or args.list):
+        parser.error("term is required unless --validate or --list is used")
 
     try:
         records = load_records(args.data)
@@ -138,6 +166,15 @@ def main(argv=None):
                 print(json.dumps({"valid": True, "records": len(records)}, ensure_ascii=False))
             else:
                 print(f"Validated {len(records)} records.")
+            return 0
+        if args.list:
+            terms = list_terms(records)
+            if args.json:
+                print(json.dumps(terms, ensure_ascii=False, indent=2))
+            else:
+                for entry in terms:
+                    components = ", ".join(entry["components"])
+                    print(f"{entry['word']}: {components}" if components else entry["word"])
             return 0
         matches = lookup(records, args.term)
     except (ValueError, TypeError) as error:
